@@ -1,0 +1,489 @@
+﻿<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tra Cứu Bộ Thủ</title>
+  <style>
+    :root {
+      --bg: #f4efe6;
+      --paper: #fffdf8;
+      --ink: #1f2937;
+      --accent: #0f766e;
+      --accent-2: #134e4a;
+      --line: #d6d3d1;
+      --warn: #b91c1c;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Noto Serif", "Times New Roman", serif;
+      color: var(--ink);
+      background: radial-gradient(circle at top left, #fef3c7 0%, var(--bg) 40%, #e7e5e4 100%);
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+
+    .card {
+      width: min(780px, 100%);
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+      overflow: hidden;
+    }
+
+    .head {
+      padding: 24px;
+      background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+      color: #f8fafc;
+    }
+
+    .head h1 {
+      margin: 0;
+      font-size: clamp(1.4rem, 2.8vw, 2rem);
+      letter-spacing: 0.02em;
+    }
+
+    .head p {
+      margin: 8px 0 0;
+      opacity: 0.95;
+      font-size: 0.95rem;
+    }
+
+    .body {
+      padding: 20px;
+    }
+
+    .search {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 1rem;
+      background: #fff;
+    }
+
+    input:focus {
+      outline: 2px solid #99f6e4;
+      border-color: var(--accent);
+    }
+
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 1rem;
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.2s ease;
+    }
+
+    button:hover { background: var(--accent-2); }
+    button:active { transform: translateY(1px); }
+
+    .meta {
+      font-size: 0.9rem;
+      color: #57534e;
+      margin-bottom: 14px;
+    }
+
+    .result {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+      padding: 16px;
+      min-height: 170px;
+    }
+
+    .empty { color: #6b7280; }
+
+    .kanji {
+      font-size: clamp(3rem, 8vw, 4rem);
+      line-height: 1;
+      margin: 0 0 12px;
+    }
+
+    dl {
+      margin: 0;
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      row-gap: 8px;
+      column-gap: 8px;
+    }
+
+    dt { font-weight: 700; color: #374151; }
+    dd { margin: 0; }
+
+    .error {
+      color: var(--warn);
+      font-weight: 700;
+    }
+
+    .hint {
+      margin-top: 12px;
+      color: #374151;
+      font-size: 0.95rem;
+    }
+
+    .tags {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .tag {
+      background: #ecfeff;
+      color: #155e75;
+      border: 1px solid #bae6fd;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.84rem;
+    }
+
+    @media (max-width: 560px) {
+      .search { grid-template-columns: 1fr; }
+      dl { grid-template-columns: 1fr; }
+      dt { margin-top: 4px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <section class="head">
+      <h1>Web Tra Cứu Bộ Thủ</h1>
+      <p>Nhập một bộ thủ (kanji) để xem thông tin liên quan.</p>
+    </section>
+    <section class="body">
+      <div class="search">
+        <input id="kanjiInput" type="text" placeholder="Ví dụ: 氵, 扌, 言, 魚..." maxlength="2" />
+        <button id="searchBtn" type="button">Tra cứu</button>
+      </div>
+      <div id="meta" class="meta"></div>
+      <div id="result" class="result"></div>
+    </section>
+  </main>
+
+  <script>
+    const rawData = String.raw`[
+{"id":1,"kanji":"一","jp_name":"いち","han_viet":"nhất","vi_meaning":"một"},
+{"id":2,"kanji":"丨","jp_name":"ぼう","han_viet":"cổn","vi_meaning":"nét dọc"},
+{"id":3,"kanji":"丶","jp_name":"てん","han_viet":"chủ","vi_meaning":"chấm"},
+{"id":4,"kanji":"丿","jp_name":"の","han_viet":"phiệt","vi_meaning":"phẩy"},
+{"id":5,"kanji":"乙","jp_name":"おつ","han_viet":"ất","vi_meaning":"thứ hai"},
+{"id":6,"kanji":"亅","jp_name":"はねぼう","han_viet":"quyết","vi_meaning":"móc"},
+{"id":7,"kanji":"二","jp_name":"に","han_viet":"nhị","vi_meaning":"hai"},
+{"id":8,"kanji":"亠","jp_name":"なべぶた","han_viet":"đầu","vi_meaning":"nắp"},
+{"id":9,"kanji":"人","jp_name":"ひと","han_viet":"nhân","vi_meaning":"người"},
+{"id":10,"kanji":"儿","jp_name":"にんにょう","han_viet":"nhân","vi_meaning":"chân người"},
+{"id":11,"kanji":"入","jp_name":"いり","han_viet":"nhập","vi_meaning":"vào"},
+{"id":12,"kanji":"八","jp_name":"はち","han_viet":"bát","vi_meaning":"tám"},
+{"id":13,"kanji":"冂","jp_name":"けいがまえ","han_viet":"quynh","vi_meaning":"khung"},
+{"id":14,"kanji":"冖","jp_name":"わかんむり","han_viet":"mịch","vi_meaning":"che phủ"},
+{"id":15,"kanji":"冫","jp_name":"にすい","han_viet":"băng","vi_meaning":"nước đá"},
+{"id":16,"kanji":"几","jp_name":"つくえ","han_viet":"kỷ","vi_meaning":"bàn"},
+{"id":17,"kanji":"凵","jp_name":"うけばこ","han_viet":"khảm","vi_meaning":"hộp"},
+{"id":18,"kanji":"刀","jp_name":"かたな","han_viet":"đao","vi_meaning":"dao"},
+{"id":19,"kanji":"刂","jp_name":"りっとう","han_viet":"đao","vi_meaning":"dao đứng"},
+{"id":20,"kanji":"力","jp_name":"ちから","han_viet":"lực","vi_meaning":"sức mạnh"},
+{"id":21,"kanji":"勹","jp_name":"つつみがまえ","han_viet":"bao","vi_meaning":"bao bọc"},
+{"id":22,"kanji":"匕","jp_name":"さじ","han_viet":"chủy","vi_meaning":"muỗng"},
+{"id":23,"kanji":"匚","jp_name":"はこがまえ","han_viet":"phương","vi_meaning":"hộp"},
+{"id":24,"kanji":"匸","jp_name":"かくしがまえ","han_viet":"hệ","vi_meaning":"che"},
+{"id":25,"kanji":"十","jp_name":"じゅう","han_viet":"thập","vi_meaning":"mười"},
+{"id":26,"kanji":"卜","jp_name":"ぼく","han_viet":"bốc","vi_meaning":"bói"},
+{"id":27,"kanji":"卩","jp_name":"ふしづくり","han_viet":"tiết","vi_meaning":"khớp"},
+{"id":28,"kanji":"厂","jp_name":"がんだれ","han_viet":"hán","vi_meaning":"vách đá"},
+{"id":29,"kanji":"厶","jp_name":"む","han_viet":"tư","vi_meaning":"riêng"},
+{"id":30,"kanji":"又","jp_name":"また","han_viet":"hựu","vi_meaning":"lại"},
+{"id":31,"kanji":"口","jp_name":"くち","han_viet":"khẩu","vi_meaning":"miệng"},
+{"id":32,"kanji":"囗","jp_name":"くにがまえ","han_viet":"vi","vi_meaning":"bao quanh"},
+{"id":33,"kanji":"土","jp_name":"つち","han_viet":"thổ","vi_meaning":"đất"},
+{"id":34,"kanji":"士","jp_name":"さむらい","han_viet":"sĩ","vi_meaning":"người học"},
+{"id":35,"kanji":"夂","jp_name":"ふゆがしら","han_viet":"tri","vi_meaning":"đi chậm"},
+{"id":36,"kanji":"夊","jp_name":"すいにょう","han_viet":"tuy","vi_meaning":"đi chậm"},
+{"id":37,"kanji":"夕","jp_name":"ゆうべ","han_viet":"tịch","vi_meaning":"tối"},
+{"id":38,"kanji":"大","jp_name":"だい","han_viet":"đại","vi_meaning":"lớn"},
+{"id":39,"kanji":"女","jp_name":"おんな","han_viet":"nữ","vi_meaning":"phụ nữ"},
+{"id":40,"kanji":"子","jp_name":"こ","han_viet":"tử","vi_meaning":"trẻ"},
+{"id":41,"kanji":"宀","jp_name":"うかんむり","han_viet":"miên","vi_meaning":"mái nhà"},
+{"id":42,"kanji":"寸","jp_name":"すん","han_viet":"thốn","vi_meaning":"đo lường"},
+{"id":43,"kanji":"小","jp_name":"しょう","han_viet":"tiểu","vi_meaning":"nhỏ"},
+{"id":44,"kanji":"尢","jp_name":"まげあし","han_viet":"uông","vi_meaning":"yếu"},
+{"id":45,"kanji":"尸","jp_name":"しかばね","han_viet":"thi","vi_meaning":"xác"},
+{"id":46,"kanji":"屮","jp_name":"てつ","han_viet":"triệt","vi_meaning":"mầm"},
+{"id":47,"kanji":"山","jp_name":"やま","han_viet":"sơn","vi_meaning":"núi"},
+{"id":48,"kanji":"巛","jp_name":"かわ","han_viet":"xuyên","vi_meaning":"sông"},
+{"id":49,"kanji":"工","jp_name":"こう","han_viet":"công","vi_meaning":"công việc"},
+{"id":50,"kanji":"己","jp_name":"おのれ","han_viet":"kỷ","vi_meaning":"bản thân"}
+][
+{"id":51,"kanji":"巾","jp_name":"はば","han_viet":"cân","vi_meaning":"khăn, vải"},
+{"id":52,"kanji":"干","jp_name":"かん","han_viet":"can","vi_meaning":"can, khô"},
+{"id":53,"kanji":"幺","jp_name":"いとがしら","han_viet":"yêu","vi_meaning":"nhỏ, sợi"},
+{"id":54,"kanji":"广","jp_name":"まだれ","han_viet":"nghiễm","vi_meaning":"mái che"},
+{"id":55,"kanji":"廴","jp_name":"えんにょう","han_viet":"dẫn","vi_meaning":"bước dài"},
+{"id":56,"kanji":"廾","jp_name":"にじゅうあし","han_viet":"củng","vi_meaning":"hai tay nâng"},
+{"id":57,"kanji":"弋","jp_name":"しきがまえ","han_viet":"dặc","vi_meaning":"bắn, giữ"},
+{"id":58,"kanji":"弓","jp_name":"ゆみ","han_viet":"cung","vi_meaning":"cây cung"},
+{"id":59,"kanji":"彐","jp_name":"けいがしら","han_viet":"kế","vi_meaning":"đầu heo, tay"},
+{"id":60,"kanji":"彡","jp_name":"さんづくり","han_viet":"sam","vi_meaning":"lông, vân"},
+
+{"id":61,"kanji":"彳","jp_name":"ぎょうにんべん","han_viet":"xích","vi_meaning":"bước chân"},
+{"id":62,"kanji":"心","jp_name":"こころ","han_viet":"tâm","vi_meaning":"tim"},
+{"id":63,"kanji":"忄","jp_name":"りっしんべん","han_viet":"tâm","vi_meaning":"tâm đứng"},
+{"id":64,"kanji":"戈","jp_name":"ほこ","han_viet":"qua","vi_meaning":"giáo"},
+{"id":65,"kanji":"戸","jp_name":"とだれ","han_viet":"hộ","vi_meaning":"cửa"},
+{"id":66,"kanji":"手","jp_name":"て","han_viet":"thủ","vi_meaning":"tay"},
+{"id":67,"kanji":"扌","jp_name":"てへん","han_viet":"thủ","vi_meaning":"tay bên"},
+{"id":68,"kanji":"支","jp_name":"しにょう","han_viet":"chi","vi_meaning":"nhánh"},
+{"id":69,"kanji":"攴","jp_name":"ぼくづくり","han_viet":"phộc","vi_meaning":"đánh"},
+{"id":70,"kanji":"文","jp_name":"ぶん","han_viet":"văn","vi_meaning":"chữ"},
+
+{"id":71,"kanji":"斗","jp_name":"とます","han_viet":"đẩu","vi_meaning":"cái đấu"},
+{"id":72,"kanji":"斤","jp_name":"おの","han_viet":"cân","vi_meaning":"rìu"},
+{"id":73,"kanji":"方","jp_name":"ほう","han_viet":"phương","vi_meaning":"hướng"},
+{"id":74,"kanji":"无","jp_name":"なし","han_viet":"vô","vi_meaning":"không"},
+{"id":75,"kanji":"日","jp_name":"ひ","han_viet":"nhật","vi_meaning":"mặt trời"},
+{"id":76,"kanji":"曰","jp_name":"ひらび","han_viet":"viết","vi_meaning":"nói"},
+{"id":77,"kanji":"月","jp_name":"つき","han_viet":"nguyệt","vi_meaning":"mặt trăng"},
+{"id":78,"kanji":"木","jp_name":"き","han_viet":"mộc","vi_meaning":"cây"},
+{"id":79,"kanji":"欠","jp_name":"あくび","han_viet":"khiếm","vi_meaning":"thiếu"},
+{"id":80,"kanji":"止","jp_name":"とめる","han_viet":"chỉ","vi_meaning":"dừng"},
+
+{"id":81,"kanji":"歹","jp_name":"がつへん","han_viet":"đãi","vi_meaning":"xương chết"},
+{"id":82,"kanji":"殳","jp_name":"るまた","han_viet":"thù","vi_meaning":"vũ khí"},
+{"id":83,"kanji":"毋","jp_name":"なかれ","han_viet":"vô","vi_meaning":"không"},
+{"id":84,"kanji":"比","jp_name":"くらべる","han_viet":"tỉ","vi_meaning":"so sánh"},
+{"id":85,"kanji":"毛","jp_name":"け","han_viet":"mao","vi_meaning":"lông"},
+{"id":86,"kanji":"氏","jp_name":"うじ","han_viet":"thị","vi_meaning":"họ"},
+{"id":87,"kanji":"气","jp_name":"きがまえ","han_viet":"khí","vi_meaning":"hơi"},
+{"id":88,"kanji":"水","jp_name":"みず","han_viet":"thủy","vi_meaning":"nước"},
+{"id":89,"kanji":"氵","jp_name":"さんずい","han_viet":"thủy","vi_meaning":"nước bên"},
+{"id":90,"kanji":"火","jp_name":"ひ","han_viet":"hỏa","vi_meaning":"lửa"},
+
+{"id":91,"kanji":"灬","jp_name":"れっか","han_viet":"hỏa","vi_meaning":"lửa dưới"},
+{"id":92,"kanji":"爪","jp_name":"つめ","han_viet":"trảo","vi_meaning":"móng"},
+{"id":93,"kanji":"父","jp_name":"ちち","han_viet":"phụ","vi_meaning":"cha"},
+{"id":94,"kanji":"爻","jp_name":"こう","han_viet":"hào","vi_meaning":"giao nhau"},
+{"id":95,"kanji":"爿","jp_name":"しょうへん","han_viet":"tường","vi_meaning":"mảnh gỗ"},
+{"id":96,"kanji":"片","jp_name":"かた","han_viet":"phiến","vi_meaning":"mảnh"},
+{"id":97,"kanji":"牙","jp_name":"きば","han_viet":"nha","vi_meaning":"răng"},
+{"id":98,"kanji":"牛","jp_name":"うし","han_viet":"ngưu","vi_meaning":"bò"},
+{"id":99,"kanji":"牜","jp_name":"うしへん","han_viet":"ngưu","vi_meaning":"bò bên"},
+{"id":100,"kanji":"犬","jp_name":"いぬ","han_viet":"khuyển","vi_meaning":"chó"}
+][
+{"id":101,"kanji":"犭","jp_name":"けものへん","han_viet":"khuyển","vi_meaning":"thú"},
+{"id":102,"kanji":"玄","jp_name":"げん","han_viet":"huyền","vi_meaning":"sâu xa"},
+{"id":103,"kanji":"玉","jp_name":"たま","han_viet":"ngọc","vi_meaning":"ngọc"},
+{"id":104,"kanji":"王","jp_name":"おう","han_viet":"vương","vi_meaning":"vua"},
+{"id":105,"kanji":"瓜","jp_name":"うり","han_viet":"qua","vi_meaning":"dưa"},
+{"id":106,"kanji":"瓦","jp_name":"かわら","han_viet":"ngõa","vi_meaning":"ngói"},
+{"id":107,"kanji":"甘","jp_name":"あまい","han_viet":"cam","vi_meaning":"ngọt"},
+{"id":108,"kanji":"生","jp_name":"せい","han_viet":"sinh","vi_meaning":"sống"},
+{"id":109,"kanji":"用","jp_name":"もちいる","han_viet":"dụng","vi_meaning":"dùng"},
+{"id":110,"kanji":"田","jp_name":"た","han_viet":"điền","vi_meaning":"ruộng"},
+
+{"id":111,"kanji":"疋","jp_name":"ひき","han_viet":"thất","vi_meaning":"tấm vải"},
+{"id":112,"kanji":"疒","jp_name":"やまいだれ","han_viet":"nạch","vi_meaning":"bệnh"},
+{"id":113,"kanji":"癶","jp_name":"はつがしら","han_viet":"phát","vi_meaning":"bước"},
+{"id":114,"kanji":"白","jp_name":"しろ","han_viet":"bạch","vi_meaning":"trắng"},
+{"id":115,"kanji":"皮","jp_name":"けがわ","han_viet":"bì","vi_meaning":"da"},
+{"id":116,"kanji":"皿","jp_name":"さら","han_viet":"mãnh","vi_meaning":"đĩa"},
+{"id":117,"kanji":"目","jp_name":"め","han_viet":"mục","vi_meaning":"mắt"},
+{"id":118,"kanji":"矛","jp_name":"ほこ","han_viet":"mâu","vi_meaning":"giáo"},
+{"id":119,"kanji":"矢","jp_name":"や","han_viet":"thỉ","vi_meaning":"tên"},
+{"id":120,"kanji":"石","jp_name":"いし","han_viet":"thạch","vi_meaning":"đá"},
+
+{"id":121,"kanji":"示","jp_name":"しめす","han_viet":"thị","vi_meaning":"chỉ, thần"},
+{"id":122,"kanji":"礻","jp_name":"しめすへん","han_viet":"thị","vi_meaning":"bộ thị"},
+{"id":123,"kanji":"禸","jp_name":"ぐうのあし","han_viet":"nhựu","vi_meaning":"vết chân"},
+{"id":124,"kanji":"禾","jp_name":"のぎ","han_viet":"hòa","vi_meaning":"lúa"},
+{"id":125,"kanji":"穴","jp_name":"あなかんむり","han_viet":"huyệt","vi_meaning":"lỗ"},
+{"id":126,"kanji":"立","jp_name":"たつ","han_viet":"lập","vi_meaning":"đứng"},
+{"id":127,"kanji":"竹","jp_name":"たけ","han_viet":"trúc","vi_meaning":"tre"},
+{"id":128,"kanji":"⺮","jp_name":"たけかんむり","han_viet":"trúc","vi_meaning":"tre (trên)"},
+{"id":129,"kanji":"米","jp_name":"こめ","han_viet":"mễ","vi_meaning":"gạo"},
+{"id":130,"kanji":"糸","jp_name":"いと","han_viet":"mịch","vi_meaning":"sợi"},
+
+{"id":131,"kanji":"糹","jp_name":"いとへん","han_viet":"mịch","vi_meaning":"sợi bên"},
+{"id":132,"kanji":"缶","jp_name":"ほとぎ","han_viet":"phữu","vi_meaning":"đồ đựng"},
+{"id":133,"kanji":"网","jp_name":"あみがしら","han_viet":"võng","vi_meaning":"lưới"},
+{"id":134,"kanji":"羊","jp_name":"ひつじ","han_viet":"dương","vi_meaning":"cừu"},
+{"id":135,"kanji":"羽","jp_name":"はね","han_viet":"vũ","vi_meaning":"lông"},
+{"id":136,"kanji":"老","jp_name":"おい","han_viet":"lão","vi_meaning":"già"},
+{"id":137,"kanji":"而","jp_name":"しかして","han_viet":"nhi","vi_meaning":"mà"},
+{"id":138,"kanji":"耒","jp_name":"らいすき","han_viet":"lỗi","vi_meaning":"cày"},
+{"id":139,"kanji":"耳","jp_name":"みみ","han_viet":"nhĩ","vi_meaning":"tai"},
+{"id":140,"kanji":"聿","jp_name":"ふでづくり","han_viet":"duật","vi_meaning":"bút"},
+
+{"id":141,"kanji":"肉","jp_name":"にく","han_viet":"nhục","vi_meaning":"thịt"},
+{"id":142,"kanji":"臣","jp_name":"しん","han_viet":"thần","vi_meaning":"bề tôi"},
+{"id":143,"kanji":"自","jp_name":"みずから","han_viet":"tự","vi_meaning":"bản thân"},
+{"id":144,"kanji":"至","jp_name":"いたる","han_viet":"chí","vi_meaning":"đến"},
+{"id":145,"kanji":"臼","jp_name":"うす","han_viet":"cữu","vi_meaning":"cối"},
+{"id":146,"kanji":"舌","jp_name":"した","han_viet":"thiệt","vi_meaning":"lưỡi"},
+{"id":147,"kanji":"舛","jp_name":"ます","han_viet":"suyễn","vi_meaning":"sai khác"},
+{"id":148,"kanji":"舟","jp_name":"ふね","han_viet":"chu","vi_meaning":"thuyền"},
+{"id":149,"kanji":"艮","jp_name":"こん","han_viet":"cấn","vi_meaning":"dừng"},
+{"id":150,"kanji":"色","jp_name":"いろ","han_viet":"sắc","vi_meaning":"màu"}
+][
+{"id":151,"kanji":"艸","jp_name":"くさ","han_viet":"thảo","vi_meaning":"cỏ"},
+{"id":152,"kanji":"艹","jp_name":"くさかんむり","han_viet":"thảo","vi_meaning":"cỏ (trên)"},
+{"id":153,"kanji":"虍","jp_name":"とらがしら","han_viet":"hổ","vi_meaning":"đầu hổ"},
+{"id":154,"kanji":"虫","jp_name":"むし","han_viet":"trùng","vi_meaning":"sâu"},
+{"id":155,"kanji":"血","jp_name":"ち","han_viet":"huyết","vi_meaning":"máu"},
+{"id":156,"kanji":"行","jp_name":"ぎょう","han_viet":"hành","vi_meaning":"đi"},
+{"id":157,"kanji":"衣","jp_name":"ころも","han_viet":"y","vi_meaning":"áo"},
+{"id":158,"kanji":"衤","jp_name":"ころもへん","han_viet":"y","vi_meaning":"áo (bên)"},
+{"id":159,"kanji":"西","jp_name":"にし","han_viet":"tây","vi_meaning":"tây"},
+{"id":160,"kanji":"見","jp_name":"みる","han_viet":"kiến","vi_meaning":"thấy"},
+
+{"id":161,"kanji":"角","jp_name":"つの","han_viet":"giác","vi_meaning":"sừng"},
+{"id":162,"kanji":"言","jp_name":"ごんべん","han_viet":"ngôn","vi_meaning":"lời nói"},
+{"id":163,"kanji":"谷","jp_name":"たに","han_viet":"cốc","vi_meaning":"thung lũng"},
+{"id":164,"kanji":"豆","jp_name":"まめ","han_viet":"đậu","vi_meaning":"hạt đậu"},
+{"id":165,"kanji":"豕","jp_name":"いのこ","han_viet":"thỉ","vi_meaning":"heo"},
+{"id":166,"kanji":"豸","jp_name":"むじな","han_viet":"trĩ","vi_meaning":"thú"},
+{"id":167,"kanji":"貝","jp_name":"かい","han_viet":"bối","vi_meaning":"vỏ sò"},
+{"id":168,"kanji":"赤","jp_name":"あか","han_viet":"xích","vi_meaning":"đỏ"},
+{"id":169,"kanji":"走","jp_name":"はしる","han_viet":"tẩu","vi_meaning":"chạy"},
+{"id":170,"kanji":"足","jp_name":"あし","han_viet":"túc","vi_meaning":"chân"},
+
+{"id":171,"kanji":"身","jp_name":"み","han_viet":"thân","vi_meaning":"thân thể"},
+{"id":172,"kanji":"車","jp_name":"くるま","han_viet":"xa","vi_meaning":"xe"},
+{"id":173,"kanji":"辛","jp_name":"からい","han_viet":"tân","vi_meaning":"cay"},
+{"id":174,"kanji":"辰","jp_name":"しんのたつ","han_viet":"thần","vi_meaning":"rồng (chi)"},
+{"id":175,"kanji":"辵","jp_name":"しんにょう","han_viet":"sước","vi_meaning":"đi"},
+{"id":176,"kanji":"辶","jp_name":"しんにょう","han_viet":"sước","vi_meaning":"đi (dạng)"},
+{"id":177,"kanji":"邑","jp_name":"むら","han_viet":"ấp","vi_meaning":"làng"},
+{"id":178,"kanji":"酉","jp_name":"とり","han_viet":"dậu","vi_meaning":"rượu"},
+{"id":179,"kanji":"釆","jp_name":"のごめ","han_viet":"biện","vi_meaning":"phân biệt"},
+{"id":180,"kanji":"里","jp_name":"さと","han_viet":"lý","vi_meaning":"làng"},
+
+{"id":181,"kanji":"金","jp_name":"かね","han_viet":"kim","vi_meaning":"kim loại"},
+{"id":182,"kanji":"釒","jp_name":"かねへん","han_viet":"kim","vi_meaning":"kim loại (bên)"},
+{"id":183,"kanji":"長","jp_name":"ながい","han_viet":"trường","vi_meaning":"dài"},
+{"id":184,"kanji":"門","jp_name":"もん","han_viet":"môn","vi_meaning":"cửa"},
+{"id":185,"kanji":"阜","jp_name":"おか","han_viet":"phụ","vi_meaning":"đồi"},
+{"id":186,"kanji":"隶","jp_name":"れいづくり","han_viet":"lệ","vi_meaning":"bắt"},
+{"id":187,"kanji":"隹","jp_name":"ふるとり","han_viet":"chuy","vi_meaning":"chim nhỏ"},
+{"id":188,"kanji":"雨","jp_name":"あめ","han_viet":"vũ","vi_meaning":"mưa"},
+{"id":189,"kanji":"青","jp_name":"あお","han_viet":"thanh","vi_meaning":"xanh"},
+{"id":190,"kanji":"非","jp_name":"あらず","han_viet":"phi","vi_meaning":"không"},
+
+{"id":191,"kanji":"面","jp_name":"めん","han_viet":"diện","vi_meaning":"mặt"},
+{"id":192,"kanji":"革","jp_name":"かわ","han_viet":"cách","vi_meaning":"da"},
+{"id":193,"kanji":"韋","jp_name":"なめしがわ","han_viet":"vi","vi_meaning":"da thuộc"},
+{"id":194,"kanji":"韭","jp_name":"にら","han_viet":"phỉ","vi_meaning":"hẹ"},
+{"id":195,"kanji":"音","jp_name":"おと","han_viet":"âm","vi_meaning":"âm thanh"},
+{"id":196,"kanji":"頁","jp_name":"おおがい","han_viet":"hiệt","vi_meaning":"đầu"},
+{"id":197,"kanji":"風","jp_name":"かぜ","han_viet":"phong","vi_meaning":"gió"},
+{"id":198,"kanji":"飛","jp_name":"とぶ","han_viet":"phi","vi_meaning":"bay"},
+{"id":199,"kanji":"食","jp_name":"しょく","han_viet":"thực","vi_meaning":"ăn"},
+{"id":200,"kanji":"飠","jp_name":"しょくへん","han_viet":"thực","vi_meaning":"ăn (bên)"},
+
+{"id":201,"kanji":"首","jp_name":"くび","han_viet":"thủ","vi_meaning":"đầu"},
+{"id":202,"kanji":"香","jp_name":"かおり","han_viet":"hương","vi_meaning":"mùi thơm"},
+{"id":203,"kanji":"馬","jp_name":"うま","han_viet":"mã","vi_meaning":"ngựa"},
+{"id":204,"kanji":"骨","jp_name":"ほね","han_viet":"cốt","vi_meaning":"xương"},
+{"id":205,"kanji":"高","jp_name":"たかい","han_viet":"cao","vi_meaning":"cao"},
+{"id":206,"kanji":"髟","jp_name":"かみがしら","han_viet":"tiêu","vi_meaning":"tóc"},
+{"id":207,"kanji":"鬥","jp_name":"とうがまえ","han_viet":"đấu","vi_meaning":"đấu"},
+{"id":208,"kanji":"鬯","jp_name":"ちょう","han_viet":"sưởng","vi_meaning":"rượu"},
+{"id":209,"kanji":"鬲","jp_name":"れき","han_viet":"cách","vi_meaning":"nồi"},
+{"id":210,"kanji":"鬼","jp_name":"おに","han_viet":"quỷ","vi_meaning":"ma"},
+
+{"id":211,"kanji":"魚","jp_name":"さかな","han_viet":"ngư","vi_meaning":"cá"},
+{"id":212,"kanji":"鳥","jp_name":"とり","han_viet":"điểu","vi_meaning":"chim"},
+{"id":213,"kanji":"鹵","jp_name":"ろ","han_viet":"lỗ","vi_meaning":"muối"},
+{"id":214,"kanji":"鹿","jp_name":"しか","han_viet":"lộc","vi_meaning":"hươu"}
+]`;
+
+    function normalizeAndParse(dataText) {
+      const normalized = dataText.replace(/\]\s*\[/g, ",");
+      return JSON.parse(normalized);
+    }
+
+    const RADICALS = normalizeAndParse(rawData);
+    const byKanji = new Map(RADICALS.map((item) => [item.kanji, item]));
+
+    const input = document.getElementById("kanjiInput");
+    const searchBtn = document.getElementById("searchBtn");
+    const result = document.getElementById("result");
+    const meta = document.getElementById("meta");
+
+    meta.textContent = `Tổng số bộ thủ đang có: ${RADICALS.length}`;
+
+    function escapeHtml(text) {
+      return String(text)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function renderFound(item) {
+      result.innerHTML = `
+        <p class="kanji">${escapeHtml(item.kanji)}</p>
+        <dl>
+          <dt>ID</dt><dd>${item.id}</dd>
+          <dt>Kanji (Bộ thủ)</dt><dd>${escapeHtml(item.kanji)}</dd>
+          <dt>Tên tiếng Nhật</dt><dd>${escapeHtml(item.jp_name)}</dd>
+          <dt>Âm Hán Việt</dt><dd>${escapeHtml(item.han_viet)}</dd>
+          <dt>Nghĩa tiếng Việt</dt><dd>${escapeHtml(item.vi_meaning)}</dd>
+        </dl>
+      `;
+    }
+
+    function renderNotFound(q) {
+      const suggestions = RADICALS
+        .filter((x) => x.kanji.includes(q) || x.vi_meaning.includes(q) || x.han_viet.includes(q))
+        .slice(0, 8);
+
+      result.innerHTML = `
+        <p class="error">Không tìm thấy bộ thủ: ${escapeHtml(q)}</p>
+        <p class="hint">Gợi ý nhập đúng 1 ký tự bộ thủ, ví dụ: 氵, 扌, 言, 心, 魚.</p>
+        <div class="tags">
+          ${suggestions.length ? suggestions.map((s) => `<span class="tag">${escapeHtml(s.kanji)} - ${escapeHtml(s.han_viet)}</span>`).join("") : '<span class="empty">Không có gợi ý.</span>'}
+        </div>
+      `;
+    }
+
+    function search() {
+      const q = input.value.trim();
+      if (!q) {
+        result.innerHTML = '<p class="empty">Nhập một bộ thủ để bắt đầu tra cứu.</p>';
+        return;
+      }
+
+      const item = byKanji.get(q);
+      if (item) {
+        renderFound(item);
+      } else {
+        renderNotFound(q);
+      }
+    }
+
+    searchBtn.addEventListener("click", search);
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") search();
+    });
+
+    renderFound(RADICALS[0]);
+  </script>
+</body>
+</html>
